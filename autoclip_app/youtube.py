@@ -10,6 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+from .publication_policy import require_publication_enabled
+
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 SECRETS_FILE = ROOT / "client_secrets.json"
@@ -256,8 +258,9 @@ def upload_public_video(
     description: str,
     tags: list[str] | None = None,
     category_id: str = "22",
-    privacy_status: str = "public",
+    privacy_status: str = "private",
 ) -> dict[str, str]:
+    require_publication_enabled()
     status = youtube_status()
     if not status["connected"]:
         raise RuntimeError(status["message"])
@@ -272,7 +275,7 @@ def upload_public_video(
     safe_description = (description or "Created with AutoClip AI.")[:5000]
     safe_tags = [str(tag).strip()[:30] for tag in (tags or []) if str(tag).strip()][:30]
 
-    privacy = privacy_status if privacy_status in ["public", "unlisted", "private"] else "public"
+    privacy = privacy_status if privacy_status in ["public", "unlisted", "private"] else "private"
     body = {
         "snippet": {
             "title": safe_title,
@@ -311,6 +314,7 @@ def schedule_youtube_video(
     YouTube automatically publishes the video at the designated time, allowing the
     local computer to be shut down safely.
     """
+    require_publication_enabled()
     status = youtube_status()
     if not status["connected"]:
         raise RuntimeError(status["message"])

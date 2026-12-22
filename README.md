@@ -1,6 +1,6 @@
 # AutoClip AI — standalone local app
 
-A separate, self-hosted app for turning videos and VODs into vertical Shorts. Transcription, highlight selection and metadata generation run locally; YouTube publishing uses the official YouTube Data API with your own OAuth consent.
+A separate, self-hosted app for turning videos and VODs into vertical Shorts. Transcription, highlight selection and metadata generation run locally; external publishing is disabled during validation.
 
 ## Features
 
@@ -8,8 +8,8 @@ A separate, self-hosted app for turning videos and VODs into vertical Shorts. Tr
 - Local Faster-Whisper transcription and local Ollama (qwen2.5:3b) highlight selection.
 - 9:16 H.264 clips with burned-in subtitles.
 - Locally generated YouTube title, description and tags for each clip.
-- Connect a YouTube channel with OAuth and upload up to five clips with public visibility.
-- Daily queue: add one source URL for a selected date/time; the local scheduler downloads, processes and publishes up to five public Shorts.
+- YouTube and Instagram transport guards block publication, including scheduled uploads.
+- The daily queue generates up to five local preview clips.
 - SQLite-backed schedule queue survives app restarts. The computer, Ollama and AutoClip server must be running at the scheduled time.
 - Livestream URL capture records until the stream ends; it is not instant live clipping.
 
@@ -42,11 +42,11 @@ Open http://127.0.0.1:8765.
 5. Download its JSON file and save it as client_secrets.json (repository root). Do not commit or share this file.
 6. In AutoClip, click Connect YouTube, sign in to the Google account that owns the channel, and approve the YouTube upload permission. The refresh token is stored locally under data/youtube_token.json; the whole data/ folder is git-ignored.
 
-After connecting, add one source link in Daily publisher, choose the date/time (India local time), and schedule it. At the scheduled time the app creates up to five clips and uploads each with public visibility. You can also submit a VOD URL immediately with the public-upload checkbox enabled.
+OAuth is unnecessary for previews. Explicit approval, rights evidence, supervised OAuth and end-to-end checks are required before a future reviewed release can enable uploads.
 
 ## Important operational limits
 
-- Public uploads go live without a review step. Check source rights, generated metadata and clips before scheduling. Only repurpose videos you own or have permission to use.
+- Review every clip and use only content you have permission to process.
 - YouTube API access/quota is controlled by Google Cloud. Current documentation describes a separate upload quota bucket; check your project quota in Google Cloud Console.
 - Scheduled jobs run on this computer. If Windows sleeps, the app is closed, the network is offline, or Ollama is stopped, the schedule cannot run at its planned time. Keep the PC awake and the app running.
 - If the app is restarted, queued schedule entries persist. A job interrupted while already running may need to be re-queued manually.

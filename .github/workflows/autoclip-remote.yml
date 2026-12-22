@@ -1,4 +1,4 @@
-name: AutoClip Remote Publisher
+name: AutoClip Remote Preview
 
 on:
   schedule:
@@ -9,6 +9,11 @@ on:
         description: Public video/VOD URL that you own or are licensed to repurpose
         required: true
         type: string
+      confirm_rights:
+        description: I have permission to process this source
+        required: true
+        default: false
+        type: boolean
       language:
         description: Whisper language code (leave blank for auto-detect)
         required: false
@@ -21,7 +26,7 @@ on:
         type: choice
         options: [tiny, base, small, medium]
       clip_count:
-        description: Maximum number of public Shorts
+        description: Maximum number of preview clips
         required: true
         default: "5"
         type: choice
@@ -35,35 +40,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  preview:
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.confirm_rights == true) || (github.event_name == 'schedule' && vars.AUTOCLIP_DAILY_VIDEO_URL != '' && vars.AUTOCLIP_DAILY_VIDEO_URL == vars.AUTOCLIP_RIGHTS_CONFIRMED_URL) }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
-      # Validate required credentials and scheduled input before installing FFmpeg,
-      # downloading Ollama's model, or spending runner time on a doomed run.
-      - name: Validate publisher configuration
-        env:
-          YOUTUBE_CLIENT_SECRETS_JSON: ${{ secrets.AUTOCLIP_YOUTUBE_CLIENT_SECRETS_JSON }}
-          YOUTUBE_TOKEN_JSON: ${{ secrets.AUTOCLIP_YOUTUBE_TOKEN_JSON }}
-          VIDEO_URL: ${{ inputs.video_url || vars.AUTOCLIP_DAILY_VIDEO_URL }}
-        run: |
-          missing=0
-          if [ -z "$YOUTUBE_CLIENT_SECRETS_JSON" ]; then
-            echo "::error::Missing repository secret AUTOCLIP_YOUTUBE_CLIENT_SECRETS_JSON. Add the full client_secrets.json contents under Settings > Secrets and variables > Actions."
-            missing=1
-          fi
-          if [ -z "$YOUTUBE_TOKEN_JSON" ]; then
-            echo "::error::Missing repository secret AUTOCLIP_YOUTUBE_TOKEN_JSON. Add the full data/youtube_token.json contents under Settings > Secrets and variables > Actions."
-            missing=1
-          fi
-          if [ -z "$VIDEO_URL" ]; then
-            echo "::error::No source URL supplied. Enter video_url when running manually or set repository variable AUTOCLIP_DAILY_VIDEO_URL for the scheduled run."
-            missing=1
-          fi
-          if [ "$missing" -ne 0 ]; then
-            exit 1
-          fi
       - name: Install Python
         uses: actions/setup-python@v5
         with:
@@ -88,10 +70,8 @@ jobs:
           done
           curl -fsS http://127.0.0.1:11434/api/tags >/dev/null
           ollama pull qwen2.5:3b
-      - name: Run remote AutoClip and publish Shorts
+      - name: Render review copies only
         env:
-          YOUTUBE_CLIENT_SECRETS_JSON: ${{ secrets.AUTOCLIP_YOUTUBE_CLIENT_SECRETS_JSON }}
-          YOUTUBE_TOKEN_JSON: ${{ secrets.AUTOCLIP_YOUTUBE_TOKEN_JSON }}
           OLLAMA_URL: http://127.0.0.1:11434
           OLLAMA_MODEL: qwen2.5:3b
           WHISPER_DEVICE: cpu
@@ -102,11 +82,10 @@ jobs:
           CLIP_COUNT: ${{ inputs.clip_count || '5' }}
         run: |
           python remote_worker.py --url "$VIDEO_URL" --language "$VIDEO_LANGUAGE" --model "$WHISPER_MODEL" --count "$CLIP_COUNT"
-      - name: Upload run summary artifact
-        if: always()
+      - name: Save preview artifact
         uses: actions/upload-artifact@v4
         with:
           name: autoclip-run-${{ github.run_id }}
           path: data/remote_outputs/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 7
