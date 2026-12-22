@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ..publication_policy import require_publication_enabled
 from .models import ContentItem, PlatformType, PrivacyStatus, ProductionRules, PublishSchedule, PublishStatus
 from .storage import DEFAULT_DB, ProductionStorage
 
@@ -211,6 +212,7 @@ class InstagramReelsPublisher:
         2. Poll container status until FINISHED
         3. Publish container (POST /{user_id}/media_publish)
         """
+        require_publication_enabled()
         creds = self.get_credentials()
         if not creds:
             raise PublisherError("Instagram Graph API credentials missing. Configure user_id and access_token.")
